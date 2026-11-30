@@ -1,0 +1,14 @@
+{
+  "note": "리허설(가상 장치) — 이 값은 GPU·NPU가 없는 PC에서 시험 절차·도구·노트북을 점검하기 위한 가정값이며 실제 장비 성능이 아니다.",
+  "manager": {"url": "http://127.0.0.1:9111", "listen": "127.0.0.1", "port": 9111},
+  "agents": {
+    "pool-gpu-npu-01": {"url": "http://127.0.0.1:9112", "listen": "127.0.0.1", "port": 9112},
+    "pool-gpu-01": {"url": "http://127.0.0.1:9113", "listen": "127.0.0.1", "port": 9113}
+  },
+  "devices": {
+    "pool-gpu-npu-01/gpu0": {"rate_sps": 800, "host_gap": 0.10, "load_s": 3.2, "jitter": 0.04, "seed": 11, "mem_used_mib": 6200},
+    "pool-gpu-npu-01/npu0": {"rate_sps": 380, "host_gap": 0.13, "load_s": 4.5, "jitter": 0.05, "seed": 12, "mem_used_mib": 5100},
+    "pool-gpu-01/gpu0": {"rate_sps": 520, "host_gap": 0.10, "load_s": 2.6, "jitter": 0.04, "seed": 13, "mem_used_mib": 5900},
+    "pool-gpu-01/gpu1": {"rate_sps": 520, "host_gap": 0.10, "load_s": 2.8, "jitter": 0.04, "seed": 14, "mem_used_mib": 5900}
+  }
+}

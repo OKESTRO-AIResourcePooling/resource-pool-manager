@@ -1,0 +1,41 @@
+{
+  "pool": "okestro-pool",
+  "note": "시험항목 1 자원 풀 구성 예 (시험용 서버 1-1~1-3). 노드 이름·주소·장치 번호는 실제 서버에 맞게 바꾼다(README 참조).",
+  "manager": {"host": "pool-mgmt-01", "label": "시험용 서버 1-1", "listen": "0.0.0.0", "port": 9111, "url": "http://pool-mgmt-01:9111"},
+  "nodes": [
+    {"name": "pool-gpu-npu-01", "label": "시험용 서버 1-2", "agent": "http://pool-gpu-npu-01:9112", "listen": "0.0.0.0", "port": 9112,
+     "devices": [
+       {"id": "pool-gpu-npu-01/gpu0", "short": "1-2 GPU0", "kind": "GPU", "vendor": "NVIDIA", "product": "NVIDIA RTX PRO 6000 Blackwell", "index": 0, "mem_mib": 97887, "source": "nvidia-smi", "runner": "torch-cuda"},
+       {"id": "pool-gpu-npu-01/npu0", "short": "1-2 NPU0", "kind": "NPU", "vendor": "FuriosaAI", "product": "FuriosaAI RNGD", "index": 0, "mem_mib": null, "source": "worker", "runner": "furiosa"}
+     ]},
+    {"name": "pool-gpu-01", "label": "시험용 서버 1-3", "agent": "http://pool-gpu-01:9112", "listen": "0.0.0.0", "port": 9112,
+     "devices": [
+       {"id": "pool-gpu-01/gpu0", "short": "1-3 GPU0", "kind": "GPU", "vendor": "NVIDIA", "product": "NVIDIA GeForce RTX 4090", "index": 0, "mem_mib": 24564, "source": "nvidia-smi", "runner": "torch-cuda"},
+       {"id": "pool-gpu-01/gpu1", "short": "1-3 GPU1", "kind": "GPU", "vendor": "NVIDIA", "product": "NVIDIA GeForce RTX 4090", "index": 1, "mem_mib": 24564, "source": "nvidia-smi", "runner": "torch-cuda"}
+     ]}
+  ],
+  "sampling": {"interval_s": 1, "nvidia_smi": ["nvidia-smi", "--query-gpu=timestamp,index,uuid,name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits", "-lms", "1000"],
+               "furiosa_smi": null},
+  "workload": {
+    "name": "MLPerf Inference BERT-Large Offline",
+    "benchmark": "MLPerf Inference language/bert 레퍼런스 (Offline 시나리오)",
+    "model": "BERT-Large (uncased, SQuAD v1.1 미세조정) — MLPerf 레퍼런스 모델",
+    "dataset": "SQuAD v1.1 dev (max_seq_len 384, doc_stride 128, max_query_len 64)",
+    "seq_len": 384,
+    "sample_set": 10833,
+    "repeats": 10,
+    "batch": 64,
+    "data_dir": "~/AI-Pooling/mlperf-bert",
+    "files": {"dataset": "dev-v1.1.json", "vocab": "vocab.txt", "model": "model.pytorch", "features": "eval_features_384.npz"},
+    "sources": {
+      "dataset": "https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json",
+      "vocab": "https://zenodo.org/record/3733896/files/vocab.txt",
+      "model": "https://zenodo.org/record/3733896/files/model.pytorch",
+      "note": "MLPerf inference 저장소 language/bert 의 다운로드 경로와 같은지 실서버 준비 때 대조한다"
+    },
+    "furiosa_command": null
+  },
+  "dispatch": {"policy": "pool", "guided_factor": 2.0, "max_chunk_s": 6.0, "tail_s": 4.0, "ewma": 0.3, "rate_hint_sps": {"GPU": 500, "NPU": 300}},
+  "measure": {"criterion_pct": 70, "edge": "측정 구간과 겹치는 1초 구간은 모두 포함(구간 밖 시간이 섞여도 빼지 않음)"},
+  "expected": {"nodes": 2, "devices": 4, "kinds": {"GPU": 3, "NPU": 1}}
+}
