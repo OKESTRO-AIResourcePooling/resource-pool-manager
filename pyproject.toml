@@ -21,6 +21,8 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# GPU 노드의 실제 실행기(MLPerf BERT-Large 추론)와 데이터 준비에만 필요하다.
+gpu = ["numpy", "torch", "transformers"]
 
 [project.urls]
 Homepage = "https://github.com/OKESTRO-AIResourcePooling/resource-pool-manager"
