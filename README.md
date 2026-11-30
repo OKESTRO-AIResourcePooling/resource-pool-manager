@@ -187,6 +187,24 @@ dev/rehearsal.sh down
 | 데이터셋·모델 | `setup-node`가 받는 주소(`workload.sources`)가 MLPerf inference 저장소 language/bert의 경로와 같은지, 전처리 샘플 수가 10,833개인지(`check`가 확인) |
 | 질의 크기 | 실측 처리량으로 측정 구간이 30초 이상 되도록 `workload.repeats`를 정합니다 |
 
+## 6. 디스패처 시뮬레이터 (`okestro_pool.simulate`)
+
+서버 없이 분배 방식별 Pool 전체 자원 활용률을 미리 계산합니다. 장치마다 처리량·배치 사이 호스트 쪽 시간 비율·처리 시간 흔들림을 주면,
+리허설 가상 장치와 같은 규칙으로 배치를 처리하는 과정을 가상 시간으로 흉내 내며 실제 디스패처에서 청크를 받아 갑니다.
+활용률은 시험 도구와 같은 정의(측정 구간과 겹치는 1초 구간, 전 장치 평균)로 계산합니다. 디스패처 설정(`dispatch`)을 바꾸기 전에 효과를 가늠하는 데 씁니다.
+
+```bash
+python -m okestro_pool.simulate                 # conf/pool.json 장치 + conf/rehearsal.json 가정값, pool·static 비교
+python -m okestro_pool.simulate --repeats 2 --json
+```
+
+| 분배 방식 | 시뮬레이션 질의 시간 | Pool 전체 자원 활용률 (시뮬레이션) | 리허설 1회 실측 |
+|---|---|---|---|
+| `pool` | 54.2초 | 88.8% | 87.3% |
+| `static` | 80.8초 | 64.8% | 63.3% |
+
+시뮬레이션은 관리자·에이전트 사이 통신 시간과 표본 시각의 어긋남을 넣지 않으므로 리허설보다 1~2%p 높게 나옵니다. 두 수치 모두 가정값에서 나온 것이며 실제 장비 성능이 아닙니다.
+
 ## 테스트
 
 ```bash
