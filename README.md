@@ -205,6 +205,32 @@ python -m okestro_pool.simulate --repeats 2 --json
 
 시뮬레이션은 관리자·에이전트 사이 통신 시간과 표본 시각의 어긋남을 넣지 않으므로 리허설보다 1~2%p 높게 나옵니다. 두 수치 모두 가정값에서 나온 것이며 실제 장비 성능이 아닙니다.
 
+## 모듈
+
+| 모듈 | 내용 | 라이선스 |
+|---|---|---|
+| `okestro_pool.inventory` | 노드 등록·생존 신호, UP·SUSPECT·DOWN 상태 전이, 자원 예약·반납, 전체 상태 조회 | LGPL-3.0 |
+| `okestro_pool.scheduler` | 근접성 가중 스코어링 노드 선정, 점수 분해·탈락 사유, 인벤토리 → 노드 요약(`node_view`) | LGPL-3.0 |
+| `okestro_pool.atomic_alloc` | 다중 유닛 원자적 예약·역순 롤백, 멱등 키, 소유자 확인, first-fit 메모리 풀, 누수 검사 | LGPL-3.0 |
+| `okestro_pool.dispatcher` | 자원 풀 디스패처(pull·처리량 비례 청크·꼬리 균형), 비교용 정적 균등 분할 | LGPL-3.0 |
+| `okestro_pool.simulate` | 디스패처 가상 시간 시뮬레이터 | LGPL-3.0 |
+| `okestro_pool.config`, `devices`, `net` | 설정·리허설 덮어쓰기, 장치 사용률 읽기(nvidia-smi·연산 시간 기록·벤더 도구), HTTP JSON 도우미 | LGPL-3.0 |
+| `okestro_pool.runners`, `worker`, `mlperf_bert` | 장치별 작업 실행기(GPU·NPU·가상 장치), MLPerf BERT 데이터셋·레퍼런스 모델 준비 | LGPL-3.0 |
+| `okestro_pool.manager` | 자원 풀 관리자 HTTP 서버 (:9111) | AGPL-3.0 |
+| `okestro_pool.agent` | 노드 에이전트 HTTP 서버 (:9112) | AGPL-3.0 |
+| `pool_test`, `pool-util-test.sh` | 시험항목 1 시험 도구 (check·run·report·snapshot·clean) | LGPL-3.0 |
+| `okestro-pool`, `dev/rehearsal.sh` | 관리자·노드 에이전트 실행 스크립트, 리허설 스크립트 | LGPL-3.0 |
+
+## 프로그램 등록
+
+2026년 한국저작권위원회 프로그램 등록(저작권자 오케스트로 AGI 주식회사).
+
+| 등록 명칭 | 모듈 |
+|---|---|
+| AI반도체 자원분해·풀링용 노드 등록·하트비트 기반 자원 인벤토리 및 장애 감지 모듈 v2.0 | `okestro_pool/inventory.py` |
+| AI반도체 자원분해·풀링용 CPU·메모리·가속기·RDMA·NUMA·PCIe 근접성 가중 스코어링 노드 선정 스케줄러 모듈 v2.0 | `okestro_pool/scheduler.py` |
+| AI반도체 자원분해·풀링용 다중 유닛 원자적 예약·전량 회수 할당 관리 및 메모리 풀 회계 모듈 v2.0 | `okestro_pool/atomic_alloc.py` |
+
 ## 테스트
 
 ```bash
@@ -216,9 +242,20 @@ pytest -q
 
 ## 라이선스
 
-LGPL-3.0-or-later([COPYING.LESSER](COPYING.LESSER), [COPYING](COPYING)). 네트워크 서비스로 동작하는 구성 요소는 AGPL-3.0-or-later([LICENSES/AGPL-3.0-or-later.txt](LICENSES/AGPL-3.0-or-later.txt))를 따릅니다.
+과제의 공개SW 라이선스 방침에 따라 **LGPL-3.0**을 바탕으로 공개하고, 네트워크 서비스로 활용하는 경우의 조건은 **AGPL-3.0**으로 보완합니다.
+
+| 대상 | 라이선스 | 본문 |
+|---|---|---|
+| 라이브러리·시험 도구·스크립트 (아래를 뺀 모든 파일) | LGPL-3.0-or-later | [COPYING.LESSER](COPYING.LESSER), [COPYING](COPYING) |
+| 네트워크 서비스: `okestro_pool/manager.py`(자원 풀 관리자), `okestro_pool/agent.py`(노드 에이전트) | AGPL-3.0-or-later | [LICENSES/AGPL-3.0-or-later.txt](LICENSES/AGPL-3.0-or-later.txt) |
+
+파일마다 첫 줄의 `SPDX-License-Identifier`로 라이선스를 표시했습니다. 유료 서비스로 활용하려면 별도로 협의해 주세요.
 
 ## 사사
 
 이 소프트웨어는 2025년도 정부(과학기술정보통신부)의 재원으로 정보통신기획평가원의 지원을 받아 수행된 연구의 결과물입니다.
 (RS-2025-02220502, AI반도체 컴퓨팅 자원분해 및 자원풀링 기술 개발)
+
+---
+
+**English.** A resource pool manager for disaggregated AI accelerators, developed in a Korean national R&D project (IITP, RS-2025-02220502). It provides control-plane libraries (a node inventory with heartbeat-based UP/SUSPECT/DOWN tracking, a weighted scheduler that scores CPU, memory, accelerator, RDMA, NUMA and PCIe locality with explainable breakdowns, and all-or-nothing multi-unit reservation with idempotency keys, owner checks and memory-pool leak accounting), a pool manager and node agents that dispatch Offline benchmark queries across heterogeneous GPUs and NPUs (pull-based, throughput-proportional chunks with tail balancing), and the certification tool that measures pool-wide accelerator utilization from per-second device samples over an MLPerf BERT-Large workload. A virtual-device rehearsal and a virtual-time simulator run without accelerators. Libraries are LGPL-3.0-or-later; the network services (manager, agent) are AGPL-3.0-or-later.
