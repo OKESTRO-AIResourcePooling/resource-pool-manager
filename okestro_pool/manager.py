@@ -5,7 +5,9 @@
 - 수집기: 풀에 등록된 노드 에이전트에서 장치별 1초 사용률 표본을 0.5초마다 가져와 모은다.
 - 작업 실행: 벤치마크 작업(Offline 질의)을 받아 노드마다 작업 실행기를 띄우고, 자원 풀 디스패처로 샘플 청크를 나눠 준다.
 - 집계: 풀 활용률 = 측정 구간의 1초 구간마다, 풀의 모든 장치 사용률의 평균 → 구간 전체 평균.
-- HTTP(:9111): /api/health, /api/pool, /api/samples?since=N, /api/runs, /api/runs/<id>, /api/runs/<id>/aggregate, /metrics
+- 인벤토리: 설정의 노드를 노드 인벤토리(inventory.NodeRegistry)에 등록하고, 에이전트 수집 응답을 생존 신호로 삼아
+  UP → SUSPECT → DOWN 상태를 추적한다.
+- HTTP(:9111): /api/health, /api/pool, /api/inventory, /api/samples?since=N, /api/runs, /api/runs/<id>, /api/runs/<id>/aggregate, /metrics
                POST /api/runs, /api/runs/<id>/{ready,next,fail,abort}
 
   python -m okestro_pool.manager
@@ -16,9 +18,11 @@ import socket
 import threading
 import time
 from http.server import ThreadingHTTPServer
+from urllib.parse import urlparse
 
 from . import COMPONENT, VERSION, config, net
 from .dispatcher import POLICIES
+from .inventory import NodeRegistry
 
 
 def log(*a):
@@ -68,6 +72,17 @@ class Manager:
         self.agents = {n["name"]: {"ok": False, "error": "아직 연결 안 됨", "last": None, "health": None} for n in cfg["nodes"]}
         self.runs, self.active = {}, None
         self.started = time.time()
+        inv = cfg.get("inventory", {})
+        self.registry = NodeRegistry(heartbeat_sec=float(inv.get("heartbeat_sec", 1.0)), suspect_after=int(inv.get("suspect_after", 3)),
+                                     down_after=int(inv.get("down_after", 10)))
+        self.node_ids = {}
+        for n in cfg["nodes"]:
+            res = {}
+            for d in n["devices"]:
+                res[d["kind"].lower()] = res.get(d["kind"].lower(), 0) + 1
+            info = self.registry.register(n["name"], urlparse(n["agent"]).hostname or n["name"], int(n.get("rdma_port", 0)), res,
+                                          labels={"label": n["label"]})
+            self.node_ids[n["name"]] = info.node_id
         threading.Thread(target=self._collector, daemon=True).start()
 
     # ------------------------------------------------------------ 수집기
@@ -87,12 +102,26 @@ class Manager:
                         elif r["last"] < self.agent_seq[n["name"]]:      # 에이전트가 다시 시작됨
                             self.agent_seq[n["name"]] = 0
                     a.update(ok=True, error=None, last=time.time())
+                    with self.lock:
+                        self.registry.heartbeat(self.node_ids[n["name"]])
                 except (net.NetError, KeyError, ValueError) as e:
                     a.update(ok=False, error=str(e)[:200])
+            with self.lock:
+                self.registry.sweep()
             if len(self.samples) > 400000:
                 with self.lock:
                     self.samples = self.samples[-200000:]
             time.sleep(0.5)
+
+    def inventory(self, events=50):
+        """노드 인벤토리: 노드별 상태(up·suspect·down)·자원 수·생존 신호 수, 상태별 노드 수, 최근 상태 전이."""
+        with self.lock:
+            st = self.registry.status()
+            st["events"] = self.registry.events[-events:]
+        names = {v: k for k, v in self.node_ids.items()}
+        for n in st["nodes"]:
+            n["node"] = names.get(n["node_id"], n["name"])
+        return st
 
     def latest(self):
         last = {}
@@ -221,7 +250,7 @@ def make_handler(m):
             if path == "/api/health":
                 return self.reply(200, {"component": COMPONENT, "version": VERSION, "host": socket.gethostname(), "simulated": m.cfg["simulated"], "started": m.started,
                                         "time": time.time(), "agents": m.agents, "active": m.active.id if m.active else None,
-                                        "policies": list(POLICIES), "samples": len(m.samples)})
+                                        "policies": list(POLICIES), "samples": len(m.samples), "nodes": m.inventory(events=0)["counts"]})
             if path == "/api/pool":
                 nodes = []
                 for n in m.cfg["nodes"]:
@@ -235,6 +264,8 @@ def make_handler(m):
                     nodes.append(x)
                 return self.reply(200, {"pool": m.cfg["pool"], "manager": {"host": socket.gethostname(), "label": m.cfg["manager"]["label"], "version": VERSION, "time": time.time()},
                                         "simulated": m.cfg["simulated"], "nodes": nodes, "workload": m.cfg["workload"], "dispatch": m.cfg["dispatch"]})
+            if path == "/api/inventory":
+                return self.reply(200, m.inventory())
             if path == "/api/samples":
                 since = int(q.get("since", 0))
                 with m.lock:

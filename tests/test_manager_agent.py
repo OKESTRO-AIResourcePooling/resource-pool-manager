@@ -66,3 +66,27 @@ def manager_metrics(url):
     import urllib.request
     with urllib.request.urlopen(f"{url}/metrics", timeout=5) as resp:
         return resp.read().decode("utf-8")
+
+
+def test_inventory_tracks_agents_as_heartbeats():
+    m, url, servers = start(make_cfg())
+    try:
+        inv = net.call(f"{url}/api/inventory")
+        assert inv["counts"] == {"up": 2, "suspect": 0, "down": 0}
+        assert {n["node"]: n["resources"] for n in inv["nodes"]} == {"node-a": {"gpu": 1, "npu": 1}, "node-b": {"gpu": 1}}
+        assert net.call(f"{url}/api/health")["nodes"]["up"] == 2
+        servers[1].shutdown()                      # node-b 에이전트 정지 → 생존 신호 끊김
+        servers[1].server_close()
+        a, b = (m.registry.nodes[m.node_ids[k]] for k in ("node-a", "node-b"))
+        deadline = time.time() + 5
+        while a.last_heartbeat - b.last_heartbeat < 1.5:
+            assert time.time() < deadline
+            time.sleep(0.1)
+        with m.lock:
+            m.registry.sweep(now=b.last_heartbeat + 3.2)     # 생존 신호 3번을 놓친 시각 (수집기의 실시간 점검이 먼저 했어도 같음)
+        assert (a.state.value, b.state.value) == ("up", "suspect")
+        inv = net.call(f"{url}/api/inventory")
+        assert inv["counts"]["suspect"] == 1 and inv["events"][-1]["event"] == "up->suspect"
+    finally:
+        for s in servers:
+            s.shutdown()

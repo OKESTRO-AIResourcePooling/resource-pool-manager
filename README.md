@@ -95,6 +95,29 @@ am.accounting()["leaks"]         # {}
 
 비교용 `StaticDispatcher`는 처음에 샘플을 장치 수로 똑같이 나눠 고정 배정합니다. 두 방식 모두 난수 없이 같은 입력에 같은 결과를 냅니다.
 
+관리자는 설정의 노드를 노드 인벤토리에 등록하고, 에이전트 수집 응답을 생존 신호로 삼아 노드 상태(UP·SUSPECT·DOWN)를 추적합니다.
+
+| 관리자 API (:9111) | 내용 |
+|---|---|
+| `GET /api/health` | 구성 요소·버전, 에이전트 연결 상태, 상태별 노드 수, 실행 중 작업 |
+| `GET /api/pool` | 노드·장치 목록과 현재 사용률, 노드별 데이터셋·모델 준비 상태, 벤치마크·디스패처 설정 |
+| `GET /api/inventory` | 노드 인벤토리: 노드별 상태·자원 수·생존 신호 수, 상태별 노드 수, 최근 상태 전이 |
+| `GET /api/samples?since=N` | 장치별 1초 사용률 표본 (순번 N 이후) |
+| `GET /api/runs`, `/api/runs/<id>` | 작업 목록, 작업 상태·청크 배정 기록·장치별 처리량 |
+| `GET /api/runs/<id>/aggregate` | 측정 구간의 풀 활용률 집계 (1초 구간 수, 누락 표본, 장치별 평균) |
+| `GET /metrics` | Prometheus 형식 장치 사용률·풀 활용률 |
+| `POST /api/runs` | 작업 제출 `{"policy": "pool" \| "static", "repeats": N}` (한 번에 하나) |
+| `POST /api/runs/<id>/{ready,next,fail,abort}` | 실행기의 적재 완료·청크 요청과 완료 보고·실패, 시험 도구의 중단 |
+
+| 노드 에이전트 API (:9112) | 내용 |
+|---|---|
+| `GET /api/health`, `/api/devices` | 노드·장치 상태, 장치별 최근 사용률 |
+| `GET /api/samples?since=N` | 장치별 1초 표본 |
+| `GET /api/prereq` | 데이터셋·레퍼런스 모델·장치 런타임 준비 상태 |
+| `GET /metrics` | Prometheus 형식 장치 사용률 |
+| `POST /api/workers`, `/api/workers/stop` | 장치별 작업 실행기 시작·정지 |
+| `POST /api/busy` | 실행기 프로세스가 보내는 장치 연산 시간 기록 |
+
 ```bash
 ./okestro-pool start                          # 자원 풀 관리 서버: 관리자 시작
 ./okestro-pool agent start pool-gpu-01        # AI반도체 노드: 노드 에이전트 시작 (노드 이름은 conf/pool.json)
