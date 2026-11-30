@@ -27,8 +27,13 @@ gpu = ["numpy", "torch", "transformers"]
 [project.urls]
 Homepage = "https://github.com/OKESTRO-AIResourcePooling/resource-pool-manager"
 
+[project.scripts]
+okestro-pool-manager = "okestro_pool.manager:main"
+okestro-pool-agent = "okestro_pool.agent:main"
+pool-util-test = "pool_test.cli:main"
+
 [tool.setuptools]
-packages = ["okestro_pool"]
+packages = ["okestro_pool", "pool_test"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
