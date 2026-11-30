@@ -14,6 +14,8 @@
 노드가 풀에 들어오고 나가는 것을 추적하고(인벤토리), 요청마다 알맞은 노드를 고르고(스케줄러), 여러 자원을 한 번에 확보하며(원자적 예약),
 풀에 묶인 장치들이 쉬지 않도록 일을 나눠 줍니다(디스패처).
 
+이 저장소는 과제 컨소시엄(주관 오케스트로 AGI와 참여기관)의 공동 연구개발 성과물입니다. 참여기관과 역할은 [조직 소개](https://github.com/OKESTRO-AIResourcePooling)에 정리되어 있습니다.
+
 성능지표 1번 **Pool 전체 자원 활용률**(AI반도체 장치의 초당 사용시간의 평균, 1단계 목표 70% 이상)을 측정하는 공인시험 도구가 함께 들어 있습니다.
 
 ## 1. 자원 인벤토리 (`okestro_pool.inventory`)
@@ -258,4 +260,4 @@ pytest -q
 
 ---
 
-**English.** A resource pool manager for disaggregated AI accelerators, developed in a Korean national R&D project (IITP, RS-2025-02220502). It provides control-plane libraries (a node inventory with heartbeat-based UP/SUSPECT/DOWN tracking, a weighted scheduler that scores CPU, memory, accelerator, RDMA, NUMA and PCIe locality with explainable breakdowns, and all-or-nothing multi-unit reservation with idempotency keys, owner checks and memory-pool leak accounting), a pool manager and node agents that dispatch Offline benchmark queries across heterogeneous GPUs and NPUs (pull-based, throughput-proportional chunks with tail balancing), and the certification tool that measures pool-wide accelerator utilization from per-second device samples over an MLPerf BERT-Large workload. A virtual-device rehearsal and a virtual-time simulator run without accelerators. Libraries are LGPL-3.0-or-later; the network services (manager, agent) are AGPL-3.0-or-later.
+**English.** A resource pool manager for disaggregated AI accelerators, developed in a Korean national R&D project (IITP, RS-2025-02220502). It provides control-plane libraries (a node inventory with heartbeat-based UP/SUSPECT/DOWN tracking, a weighted scheduler that scores CPU, memory, accelerator, RDMA, NUMA and PCIe locality with explainable breakdowns, and all-or-nothing multi-unit reservation with idempotency keys, owner checks and memory-pool leak accounting), a pool manager and node agents that dispatch Offline benchmark queries across heterogeneous GPUs and NPUs (pull-based, throughput-proportional chunks with tail balancing), and the certification tool that measures pool-wide accelerator utilization from per-second device samples over an MLPerf BERT-Large workload. A virtual-device rehearsal and a virtual-time simulator run without accelerators. Libraries are LGPL-3.0-or-later; the network services (manager, agent) are AGPL-3.0-or-later. It is a joint research and development result of the project consortium led by OKESTRO AGI.
