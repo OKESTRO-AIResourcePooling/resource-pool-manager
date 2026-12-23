@@ -33,9 +33,77 @@ def rehearsal():
     return mode == "rehearsal"
 
 
+class ConfigError(ValueError):
+    """설정 파일에 필수 키가 없거나 값의 형식이 틀렸을 때의 오류. 메시지에 파일 이름과 키 위치를 담는다."""
+
+
+TEXT, PORT, COUNT, OBJECT, LIST = "문자열", "1~65535 범위의 정수", "1 이상의 정수", "객체", "비어 있지 않은 배열"
+REQUIRED = {
+    "": {"pool": TEXT, "manager": OBJECT, "nodes": LIST, "sampling": OBJECT, "workload": OBJECT, "dispatch": OBJECT},
+    "manager": {"label": TEXT, "url": TEXT, "port": PORT},
+    "workload": {"sample_set": COUNT, "repeats": COUNT, "batch": COUNT},
+    "node": {"name": TEXT, "label": TEXT, "agent": TEXT, "port": PORT, "devices": LIST},
+    "device": {"id": TEXT, "kind": TEXT, "source": TEXT, "runner": TEXT},
+}
+
+
+def _is(v, form):
+    if form == TEXT:
+        return isinstance(v, str) and bool(v.strip())
+    if form == OBJECT:
+        return isinstance(v, dict)
+    if form == LIST:
+        return isinstance(v, list) and bool(v)
+    return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= (65535 if form == PORT else v)
+
+
+def _problems(obj, group, path=""):
+    if not isinstance(obj, dict):
+        return [f"{path or '최상위'}: {OBJECT} 필요 (현재 {json.dumps(obj, ensure_ascii=False)})"]
+    out = []
+    for key, form in REQUIRED[group].items():
+        where = f"{path}.{key}" if path else key
+        if key not in obj:
+            out.append(f"{where}: 필수 키 없음")
+        elif not _is(obj[key], form):
+            out.append(f"{where}: {form} 필요 (현재 {json.dumps(obj[key], ensure_ascii=False)})")
+    return out
+
+
+def check(cfg, name="pool.json"):
+    """풀 설정의 필수 키와 형식, 노드 이름·장치 번호의 중복을 검사한다. 찾은 문제를 모두 모아 ConfigError 로 알린다."""
+    out = _problems(cfg, "")
+    if isinstance(cfg, dict):
+        for key in ("manager", "workload"):
+            if isinstance(cfg.get(key), dict):
+                out += _problems(cfg[key], key, key)
+        seen = {}
+        for i, n in enumerate(cfg["nodes"] if isinstance(cfg.get("nodes"), list) else []):
+            at = f"nodes[{i}]"
+            out += _problems(n, "node", at)
+            if not isinstance(n, dict):
+                continue
+            items = [(f"{at}.name", n.get("name"))]
+            for j, d in enumerate(n["devices"] if isinstance(n.get("devices"), list) else []):
+                out += _problems(d, "device", f"{at}.devices[{j}]")
+                if isinstance(d, dict):
+                    items.append((f"{at}.devices[{j}].id", d.get("id")))
+            for where, value in items:
+                key = (where.rsplit(".", 1)[1], value)
+                if isinstance(value, str) and seen.setdefault(key, where) != where:
+                    out.append(f"{where}: {seen[key]} 값과 중복 ({value})")
+    if out:
+        raise ConfigError(f"conf/{name} 설정 오류 {len(out)}건\n" + "\n".join(f"  - {p}" for p in out))
+    return cfg
+
+
 def _read(name):
     with open(os.path.join(conf_dir(), name), encoding="utf-8") as f:
-        return json.load(f)
+        try:
+            cfg = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ConfigError(f"conf/{name} JSON 형식 오류: {e.lineno}행 {e.colno}열 ({e.msg})") from e
+    return check(cfg, name) if name == "pool.json" else cfg
 
 
 def load():
