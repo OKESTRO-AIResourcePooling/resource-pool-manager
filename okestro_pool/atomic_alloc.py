@@ -39,40 +39,48 @@ class MemoryPool:
         self.total = total_bytes
         self.base = base_addr
         self.align = align
-        self.regions: Dict[str, Tuple[int, int]] = {}   # alloc_id → (offset, size)
-        self.keys: Dict[str, int] = {}                  # alloc_id → rkey
+        self.regions: Dict[str, List[Tuple[int, int]]] = {}   # alloc_id → [(offset, size), ...]
+        self.keys: Dict[str, List[int]] = {}                  # alloc_id → [rkey, ...] (regions 와 같은 순서)
 
     def _aligned(self, n: int) -> int:
         return (n + self.align - 1) // self.align * self.align
 
+    def _used_regions(self) -> List[Tuple[int, int]]:
+        return sorted(region for regions in self.regions.values() for region in regions)
+
     def free_bytes(self) -> int:
-        return self.total - sum(s for _, s in self.regions.values())
+        return self.total - sum(s for _, s in self._used_regions())
 
     def _find(self, size: int) -> Optional[int]:
-        used = sorted(self.regions.values())
         cursor = 0
-        for off, s in used:
+        for off, s in self._used_regions():
             if off - cursor >= size:
                 return cursor
             cursor = max(cursor, off + s)
         return cursor if self.total - cursor >= size else None
 
     def allocate(self, alloc_id: str, size: int) -> Dict[str, object]:
+        """영역 하나를 할당한다. 같은 식별자로 여러 번 부르면 영역이 더해진다."""
+        if size <= 0:
+            raise ValueError(f"memory pool: size must be > 0 (got {size})")
         size = self._aligned(size)
         off = self._find(size)
         if off is None:
             raise MemoryError(f"memory pool: no region for {size} bytes (free {self.free_bytes()})")
-        self.regions[alloc_id] = (off, size)
-        self.keys[alloc_id] = secrets.randbits(32)
-        return {"kind": "mem", "alloc_id": alloc_id, "remote_addr": hex(self.base + off), "size": size, "rkey": self.keys[alloc_id]}
+        rkey = secrets.randbits(32)
+        self.regions.setdefault(alloc_id, []).append((off, size))
+        self.keys.setdefault(alloc_id, []).append(rkey)
+        return {"kind": "mem", "alloc_id": alloc_id, "remote_addr": hex(self.base + off), "size": size, "rkey": rkey}
 
     def release(self, alloc_id: str) -> None:
+        """식별자에 딸린 모든 영역을 반납한다."""
         self.regions.pop(alloc_id, None)
         self.keys.pop(alloc_id, None)
 
     def snapshot(self) -> Dict[str, object]:
-        used = sum(s for _, s in self.regions.values())
-        return {"total": self.total, "used": used, "free": self.total - used, "regions": len(self.regions)}
+        regions = self._used_regions()
+        used = sum(s for _, s in regions)
+        return {"total": self.total, "used": used, "free": self.total - used, "regions": len(regions)}
 
 
 class AllocationManager:
@@ -91,9 +99,17 @@ class AllocationManager:
         return f"A{self._seq:06d}"
 
     def reserve(self, owner: str, idempotency_key: str, requests: Sequence[UnitRequest]) -> Reservation:
-        """원자적 예약. 같은 멱등 키는 기존 예약을 돌려준다."""
+        """원자적 예약. 같은 멱등 키는 기존 예약을 돌려준다.
+
+        요청이 비었거나 요구량이 0 이하이면 자원을 건드리지 않고 ValueError 로 거부한다.
+        """
         if idempotency_key in self.by_key:
             return self.reservations[self.by_key[idempotency_key]]
+        if not requests:
+            raise ValueError("requests must not be empty")
+        for i, r in enumerate(requests):
+            if r.amount <= 0:
+                raise ValueError(f"requests[{i}] {r.kind}: amount must be > 0 (got {r.amount})")
         alloc_id = self._new_id()
         res = Reservation(alloc_id, owner, idempotency_key)
         taken: List[Dict[str, object]] = []
